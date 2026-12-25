@@ -23,6 +23,8 @@ if [ -d "$BIN_DIR/SiliconFit_SiliconFitCore.bundle" ]; then
   cp -R "$BIN_DIR/SiliconFit_SiliconFitCore.bundle" "$RESOURCES/"
 fi
 
+swift "$ROOT_DIR/scripts/generate_icon.swift" "$RESOURCES/AppIcon.icns"
+
 cat > "$CONTENTS/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -32,6 +34,8 @@ cat > "$CONTENTS/Info.plist" << 'EOF'
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>SiliconFitApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>dev.synapse.siliconfit</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -41,9 +45,9 @@ cat > "$CONTENTS/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>0.1.1</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>

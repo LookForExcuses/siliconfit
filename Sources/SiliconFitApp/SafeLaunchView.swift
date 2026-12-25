@@ -10,62 +10,87 @@ struct SafeLaunchView: View {
         let plan = state.launchPlan(for: model)
 
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Button {
-                    state.closeConfigurator()
-                } label: {
-                    Label("Back to Catalog", systemImage: "chevron.left")
-                }
-                .buttonStyle(TactileButtonStyle())
-                .keyboardShortcut(.escape, modifiers: [])
-
-                Spacer()
-
-                Text("\(model.name): Safe Launch & Local Playground")
-                    .font(.headline)
-
-                Spacer()
-
-                if let notice = state.copiedNotice {
-                    Text(notice)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Theme.emerald)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(Theme.bgSurface)
-
-            Divider().overlay(Theme.border)
+            topBar
+            Rectangle()
+                .fill(Theme.border)
+                .frame(height: 1)
 
             HStack(spacing: 0) {
-                configuratorPane(assessment: assessment, plan: plan)
-                    .frame(minWidth: 360, idealWidth: 410, maxWidth: 450)
-                Divider().overlay(Theme.border)
+                configuratorRail(assessment: assessment, plan: plan)
+                    .frame(minWidth: 360, idealWidth: 400, maxWidth: 440)
+                Rectangle()
+                    .fill(Theme.border)
+                    .frame(width: 1)
                 playgroundPane(assessment: assessment, plan: plan)
             }
         }
     }
 
-    private func configuratorPane(assessment: ModelFitAssessment, plan: SafeLaunchPlan) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            Button {
+                state.closeConfigurator()
+            } label: {
+                Label("Catalog", systemImage: "chevron.left")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(HairlineButtonStyle())
+            .keyboardShortcut(.escape, modifiers: [])
+
+            Text("\(model.name) · Safe Launch")
+                .font(.headline)
+
+            Spacer()
+
+            if let notice = state.copiedNotice {
+                Text(notice)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.emerald)
+            }
+
+            if let hfRepo = model.mlxRepo ?? model.ggufRepo,
+               let hfURL = URL(string: "https://huggingface.co/\(hfRepo)") {
+                Link(destination: hfURL) {
+                    Label("Model Card", systemImage: "arrow.up.right.square")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(HairlineButtonStyle())
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(Theme.bgSurface)
+    }
+
+    private func configuratorRail(assessment: ModelFitAssessment, plan: SafeLaunchPlan) -> some View {
+        let budget = max(0.1, state.hardware.safeFreeBudgetGB)
+        let vColor = verdictColor(assessment.verdict)
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(model.name)
-                        .font(.title3.bold())
-                    HStack(spacing: 8) {
-                        if model.isUncensored {
-                            badge("Uncensored / Abliterated", color: Theme.amber)
-                        }
-                        badge(plan.engine.rawValue, color: Theme.slateBlue)
-                        badge(assessment.verdict.rawValue, color: verdictColor(assessment.verdict))
+                        .font(.title3.weight(.bold))
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(vColor)
+                            .frame(width: 7, height: 7)
+                        Text("\(assessment.verdict.rawValue) · \(plan.engine.rawValue) · \(model.quantization)\(model.isUncensored ? " · Uncensored" : "")")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textMuted)
                     }
                 }
 
+                Rectangle().fill(Theme.border).frame(height: 1)
+
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Context Window (KV Cache)")
-                            .font(.subheadline.bold())
+                        Text("Context Window")
+                            .font(.subheadline.weight(.semibold))
                         Spacer()
                         Text("\(state.launchOptions.contextLength) tokens")
                             .font(.subheadline.monospacedDigit())
@@ -90,16 +115,15 @@ struct SafeLaunchView: View {
 
                     Text("Recommended safe ceiling: \(assessment.recommendedMaxContext) tokens")
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textMuted)
                 }
-                .padding(14)
-                .precisionCard(cornerRadius: 10)
+
+                Rectangle().fill(Theme.border).frame(height: 1)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    let budget = max(0.1, state.hardware.safeFreeBudgetGB)
                     HStack {
                         Text("Memory Allocation")
-                            .font(.subheadline.bold())
+                            .font(.subheadline.weight(.semibold))
                         Spacer()
                         Text("\(String(format: "%.1f", assessment.totalRequiredGB)) / \(String(format: "%.1f", budget)) GB Safe")
                             .font(.caption.monospacedDigit())
@@ -109,35 +133,43 @@ struct SafeLaunchView: View {
 
                     GeometryReader { geo in
                         let denom = max(budget, assessment.totalRequiredGB)
-                        HStack(spacing: 2) {
-                            Rectangle()
-                                .fill(Theme.emerald)
-                                .frame(width: geo.size.width * (assessment.weightsGB / denom))
-                            Rectangle()
-                                .fill(Theme.slateBlue)
-                                .frame(width: geo.size.width * (assessment.kvCacheGB / denom))
-                            Rectangle()
-                                .fill(Theme.amber)
-                                .frame(width: geo.size.width * (assessment.runtimeOverheadGB / denom))
-                            Spacer(minLength: 0)
-                        }
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 5))
-                        .animation(MotionSpec.smooth, value: assessment.totalRequiredGB)
-                    }
-                    .frame(height: 10)
+                        ZStack(alignment: .leading) {
+                            HStack(spacing: 2) {
+                                Rectangle()
+                                    .fill(Theme.emerald)
+                                    .frame(width: geo.size.width * (assessment.weightsGB / denom))
+                                Rectangle()
+                                    .fill(Theme.slateBlue)
+                                    .frame(width: geo.size.width * (assessment.kvCacheGB / denom))
+                                Rectangle()
+                                    .fill(Theme.amber)
+                                    .frame(width: geo.size.width * (assessment.runtimeOverheadGB / denom))
+                                Spacer(minLength: 0)
+                            }
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                            .animation(MotionSpec.smooth, value: assessment.totalRequiredGB)
 
-                    HStack(spacing: 10) {
-                        Text("Weights: \(String(format: "%.1f", assessment.weightsGB))G")
-                        Text("KV: \(String(format: "%.1f", assessment.kvCacheGB))G")
-                        Text("Runtime: \(String(format: "%.1f", assessment.runtimeOverheadGB))G")
+                            // Vertical marker showing the live Safe Free Budget cap.
+                            Rectangle()
+                                .fill(Color.white.opacity(0.75))
+                                .frame(width: 1.5, height: 14)
+                                .offset(x: min(geo.size.width - 2, geo.size.width * (budget / denom)))
+                        }
+                    }
+                    .frame(height: 14)
+
+                    HStack(spacing: 12) {
+                        Text("Weights \(String(format: "%.1f", assessment.weightsGB))G")
+                        Text("KV \(String(format: "%.1f", assessment.kvCacheGB))G")
+                        Text("Runtime \(String(format: "%.1f", assessment.runtimeOverheadGB))G")
                     }
                     .font(.caption2.monospacedDigit())
                     .contentTransition(.numericText())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textMuted)
                 }
-                .padding(14)
-                .precisionCard(cornerRadius: 10)
+
+                Rectangle().fill(Theme.border).frame(height: 1)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Toggle("Prefer Native Apple MLX Engine", isOn: $state.launchOptions.preferMLX)
@@ -149,49 +181,46 @@ struct SafeLaunchView: View {
                     .pickerStyle(.segmented)
                     Toggle("Auto-Stop on Critical Memory Pressure", isOn: $state.launchOptions.autoStopOnYellowPressure)
                 }
-                .padding(14)
-                .precisionCard(cornerRadius: 10)
+                .font(.callout)
+
+                Rectangle().fill(Theme.border).frame(height: 1)
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Generated Safe Command")
-                            .font(.caption.bold())
-                            .foregroundStyle(.secondary)
+                        Text("Safe Command")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.textMuted)
                         Spacer()
-                        Button("Copy") { state.copyToClipboard(plan.shellCommand, label: "Command copied") }
-                            .font(.caption2)
-                            .buttonStyle(.bordered)
+                        Button {
+                            state.copyToClipboard(plan.shellCommand, label: "Command copied")
+                        } label: {
+                            Text("Copy")
+                                .font(.caption2.weight(.medium))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                        }
+                        .buttonStyle(HairlineButtonStyle())
                     }
                     Text(plan.shellCommand)
                         .font(.system(.caption2, design: .monospaced))
                         .textSelection(.enabled)
-                        .padding(8)
+                        .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.bgElevated, in: RoundedRectangle(cornerRadius: 6))
-                }
-
-                if let hfRepo = model.mlxRepo ?? model.ggufRepo,
-                   let hfURL = URL(string: "https://huggingface.co/\(hfRepo)") {
-                    Link(destination: hfURL) {
-                        Label("Open Hugging Face Model Card", systemImage: "arrow.up.right.square")
-                            .font(.caption.weight(.medium))
-                    }
-                    .buttonStyle(.bordered)
+                        .background(Theme.bgElevated, in: RoundedRectangle(cornerRadius: 7))
                 }
 
                 Button {
                     state.launchModel(model)
                 } label: {
-                    HStack {
+                    HStack(spacing: 8) {
                         Image(systemName: "play.fill")
                         Text(state.isLaunching ? "Downloading & Starting..." : "Launch Model Without Lag")
-                            .fontWeight(.bold)
+                            .fontWeight(.semibold)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 10)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.amber)
+                .buttonStyle(AmberPrimaryButtonStyle(isDisabled: state.isLaunching))
                 .disabled(state.isLaunching)
 
                 if let stage = state.downloadStage, state.activeModel?.id == model.id {
@@ -206,40 +235,49 @@ struct SafeLaunchView: View {
                         HStack {
                             Text(stage)
                                 .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.textMuted)
                             Spacer()
                             if state.isLaunching {
-                                Button("Stop") {
+                                Button {
                                     state.stopActiveModel(reason: nil)
+                                } label: {
+                                    Text("Stop")
+                                        .font(.caption2.weight(.medium))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.mini)
+                                .buttonStyle(HairlineButtonStyle())
                             }
                         }
                     }
                     .padding(10)
-                    .precisionCard(cornerRadius: 8)
+                    .instrumentSurface(cornerRadius: 8)
                 }
             }
-            .padding(18)
+            .padding(20)
         }
     }
 
     private func playgroundPane(assessment: ModelFitAssessment, plan: SafeLaunchPlan) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Local Playground & API")
+                Text("Local Playground & OpenAI Endpoint")
                     .font(.headline)
                 Spacer()
-                Button("Copy curl") {
+                Button {
                     let curl = """
                     curl \(plan.apiBaseURL)/chat/completions \\
                       -H "Content-Type: application/json" \\
                       -d '{"model":"\(plan.modelIdentifier)","messages":[{"role":"user","content":"Hello"}]}'
                     """
                     state.copyToClipboard(curl, label: "curl copied")
+                } label: {
+                    Text("Copy curl")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(HairlineButtonStyle())
             }
 
             ScrollView {
@@ -250,11 +288,11 @@ struct SafeLaunchView: View {
                                 .controlSize(.small)
                             Text("Generating local response...")
                                 .font(.callout)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.textMuted)
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .precisionCard(cornerRadius: 10)
+                        .instrumentSurface(cornerRadius: 10)
                     } else if let error = state.chatError {
                         Text(error)
                             .font(.callout)
@@ -268,54 +306,52 @@ struct SafeLaunchView: View {
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
-                            .precisionCard(cornerRadius: 10)
+                            .instrumentSurface(cornerRadius: 10)
                             .transition(.opacity.combined(with: .offset(y: 4)))
                     } else {
-                        Text("Launch this model on the left, then send a prompt below to verify speed and memory stability.")
-                            .foregroundStyle(.secondary)
+                        Text("Launch this model on the left, then send a prompt below to verify token throughput and memory stability.")
+                            .foregroundStyle(Theme.textMuted)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .precisionCard(cornerRadius: 10)
+                            .instrumentSurface(cornerRadius: 10)
                     }
                 }
             }
 
             HStack(spacing: 10) {
-                TextField("Ask local model...", text: $state.chatPrompt)
-                    .textFieldStyle(.roundedBorder)
+                TextField("Send test prompt to local model...", text: $state.chatPrompt)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Theme.bgSurface, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.border, lineWidth: 1))
                     .onSubmit { state.sendPlaygroundPrompt() }
+
                 Button {
                     state.sendPlaygroundPrompt()
                 } label: {
                     Image(systemName: "paperplane.fill")
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
                         .accessibilityLabel("Send prompt")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.emerald)
+                .buttonStyle(AmberPrimaryButtonStyle(isDisabled: state.isSendingChat))
                 .disabled(state.isSendingChat)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 let isCurrentActive = state.activeModel?.id == model.id
                 Circle()
-                    .fill(isCurrentActive ? (state.isLaunching ? Theme.amber : Theme.emerald) : Color.secondary.opacity(0.4))
+                    .fill(isCurrentActive ? (state.isLaunching ? Theme.amber : Theme.emerald) : Color.white.opacity(0.28))
                     .frame(width: 7, height: 7)
-                Text("Est. ~\(Int(assessment.estimatedTokPerSec)) tok/s | Swap: \(Int(state.hardware.swapUsedMB)) MB | Safe Ctx: \(plan.safeContextLength) | \(plan.apiBaseURL)")
+                Text("Est. ~\(Int(assessment.estimatedTokPerSec)) tok/s · Swap: \(Int(state.hardware.swapUsedMB)) MB · Safe Ctx: \(plan.safeContextLength) · \(plan.apiBaseURL)")
                     .font(.caption.monospacedDigit())
                     .contentTransition(.numericText())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textMuted)
             }
         }
-        .padding(18)
-    }
-
-    private func badge(_ text: String, color: Color) -> some View {
-        Text(text)
-            .font(.caption2.bold())
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 5))
-            .foregroundStyle(color)
+        .padding(20)
     }
 
     private func verdictColor(_ verdict: FitVerdict) -> Color {

@@ -2,7 +2,6 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Fluid motion & tactile surface primitives following Apple Designing Fluid Interfaces & Emil Kowalski motion rules.
 enum MotionSpec {
     static var reduceMotion: Bool {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -11,55 +10,88 @@ enum MotionSpec {
     static var snappy: Animation {
         reduceMotion
             ? .linear(duration: 0.01)
-            : .spring(response: 0.30, dampingFraction: 0.86)
+            : .spring(response: 0.28, dampingFraction: 0.86)
     }
 
     static var smooth: Animation {
         reduceMotion
             ? .linear(duration: 0.01)
-            : .spring(response: 0.38, dampingFraction: 0.88)
+            : .spring(response: 0.36, dampingFraction: 0.88)
     }
 
     static var micro: Animation {
         reduceMotion
             ? .linear(duration: 0.01)
-            : .spring(response: 0.16, dampingFraction: 0.82)
+            : .spring(response: 0.15, dampingFraction: 0.84)
     }
 
     static func staggerDelay(index: Int) -> Double {
-        reduceMotion ? 0 : Double(min(index, 6)) * 0.025
+        reduceMotion ? 0 : Double(min(index, 6)) * 0.022
     }
 }
 
-/// Tactile press scale + opacity feedback without decorative glow.
 struct TactileButtonStyle: ButtonStyle {
-    var scaleAmount: CGFloat = 0.975
+    var scaleAmount: CGFloat = 0.98
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed && !MotionSpec.reduceMotion ? scaleAmount : 1.0)
-            .opacity(configuration.isPressed ? 0.88 : 1.0)
+            .opacity(configuration.isPressed ? 0.85 : 1.0)
             .animation(MotionSpec.micro, value: configuration.isPressed)
     }
 }
 
-/// Obsidian surface with subtle 1px top specular catchlight and clean hover elevation.
-struct PrecisionCardModifier: ViewModifier {
-    var isFeatured: Bool = false
-    var isHovered: Bool = false
-    var cornerRadius: CGFloat = 11
+/// Primary high-contrast CTA button (dark ink on Amber #F5A623 >= 8:1 contrast).
+struct AmberPrimaryButtonStyle: ButtonStyle {
+    var isDisabled: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Color(red: 0.051, green: 0.055, blue: 0.071))
+            .background(
+                Color(red: 0.96, green: 0.65, blue: 0.14)
+                    .opacity(isDisabled ? 0.45 : (configuration.isPressed ? 0.84 : 1.0)),
+                in: RoundedRectangle(cornerRadius: 7)
+            )
+            .scaleEffect(configuration.isPressed && !MotionSpec.reduceMotion ? 0.98 : 1.0)
+            .animation(MotionSpec.micro, value: configuration.isPressed)
+    }
+}
+
+/// Secondary hairline button for obsidian instrument controls.
+struct HairlineButtonStyle: ButtonStyle {
+    var isActive: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isActive ? Color(red: 0.96, green: 0.65, blue: 0.14) : Color.white.opacity(0.90))
+            .background(
+                isActive ? Color(red: 0.96, green: 0.65, blue: 0.14).opacity(0.14) : Color(red: 0.114, green: 0.124, blue: 0.152),
+                in: RoundedRectangle(cornerRadius: 7)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7)
+                    .strokeBorder(
+                        isActive
+                            ? Color(red: 0.96, green: 0.65, blue: 0.14).opacity(0.55)
+                            : Color.white.opacity(configuration.isPressed ? 0.22 : 0.11),
+                        lineWidth: 1
+                    )
+            )
+            .scaleEffect(configuration.isPressed && !MotionSpec.reduceMotion ? 0.98 : 1.0)
+            .animation(MotionSpec.micro, value: configuration.isPressed)
+    }
+}
+
+/// Clean obsidian instrument container with 1px top catchlight (used selectively, never nested).
+struct InstrumentSurfaceModifier: ViewModifier {
+    var isHighlighted: Bool = false
+    var cornerRadius: CGFloat = 10
 
     func body(content: Content) -> some View {
-        let topColor = isFeatured
-            ? Color(red: 0.142, green: 0.154, blue: 0.188)
-            : (isHovered ? Color(red: 0.132, green: 0.143, blue: 0.175) : Color(red: 0.114, green: 0.124, blue: 0.152))
-        let bottomColor = isFeatured
-            ? Color(red: 0.104, green: 0.114, blue: 0.140)
-            : Color(red: 0.095, green: 0.103, blue: 0.126)
-
         content
             .background(
-                LinearGradient(colors: [topColor, bottomColor], startPoint: .top, endPoint: .bottom),
+                Color(red: 0.082, green: 0.088, blue: 0.110),
                 in: RoundedRectangle(cornerRadius: cornerRadius)
             )
             .overlay(
@@ -67,8 +99,10 @@ struct PrecisionCardModifier: ViewModifier {
                     .strokeBorder(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(isFeatured ? 0.18 : (isHovered ? 0.15 : 0.10)),
-                                Color.white.opacity(0.04)
+                                isHighlighted
+                                    ? Color(red: 0.96, green: 0.65, blue: 0.14).opacity(0.42)
+                                    : Color.white.opacity(0.14),
+                                Color.white.opacity(0.05)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -76,13 +110,16 @@ struct PrecisionCardModifier: ViewModifier {
                         lineWidth: 1
                     )
             )
-            .animation(MotionSpec.micro, value: isHovered)
     }
 }
 
 extension View {
-    func precisionCard(isFeatured: Bool = false, isHovered: Bool = false, cornerRadius: CGFloat = 11) -> some View {
-        modifier(PrecisionCardModifier(isFeatured: isFeatured, isHovered: isHovered, cornerRadius: cornerRadius))
+    func instrumentSurface(isHighlighted: Bool = false, cornerRadius: CGFloat = 10) -> some View {
+        modifier(InstrumentSurfaceModifier(isHighlighted: isHighlighted, cornerRadius: cornerRadius))
+    }
+
+    func choreographed(index: Int, triggerKey: Int) -> some View {
+        modifier(ChoreographyModifier(index: index, triggerKey: triggerKey))
     }
 }
 
@@ -92,7 +129,7 @@ final class EntranceState {
     var visible: Bool = false
 }
 
-/// One-shot staggered row choreography that respects Reduce Motion (no endless loops).
+/// One-shot staggered entry choreography respecting Reduce Motion (no loops).
 struct ChoreographyModifier: ViewModifier {
     let index: Int
     let triggerKey: Int
@@ -101,7 +138,7 @@ struct ChoreographyModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(entrance.visible || MotionSpec.reduceMotion ? 1 : 0)
-            .offset(y: entrance.visible || MotionSpec.reduceMotion ? 0 : 7)
+            .offset(y: entrance.visible || MotionSpec.reduceMotion ? 0 : 6)
             .onAppear {
                 animateIn()
             }
@@ -115,11 +152,5 @@ struct ChoreographyModifier: ViewModifier {
         withAnimation(MotionSpec.snappy.delay(MotionSpec.staggerDelay(index: index))) {
             entrance.visible = true
         }
-    }
-}
-
-extension View {
-    func choreographed(index: Int, triggerKey: Int) -> some View {
-        modifier(ChoreographyModifier(index: index, triggerKey: triggerKey))
     }
 }

@@ -7,6 +7,8 @@ struct MenuBarGuardView: View {
 
     var body: some View {
         let hw = state.hardware
+        let pressureColor = hw.memoryPressure == .low ? Theme.emerald : (hw.memoryPressure == .warning ? Theme.amber : Theme.coral)
+
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("SiliconFit Guard")
@@ -14,62 +16,61 @@ struct MenuBarGuardView: View {
                 Spacer()
                 HStack(spacing: 5) {
                     Circle()
-                        .fill(hw.memoryPressure == .low ? Theme.emerald : (hw.memoryPressure == .warning ? Theme.amber : Theme.coral))
+                        .fill(pressureColor)
                         .frame(width: 7, height: 7)
-                    Text("Guard Active")
-                        .font(.caption2.bold())
+                    Text(hw.memoryPressure.rawValue)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(pressureColor)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Theme.emerald.opacity(0.14), in: RoundedRectangle(cornerRadius: 5))
-                .foregroundStyle(Theme.emerald)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Safe Available RAM: \(String(format: "%.1f", hw.safeFreeBudgetGB)) / \(String(format: "%.0f", hw.totalRAMGB)) GB")
-                    .font(.caption.monospacedDigit())
+                Text("\(String(format: "%.1f", hw.safeFreeBudgetGB)) / \(String(format: "%.0f", hw.totalRAMGB)) GB Safe RAM")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
                     .contentTransition(.numericText())
                 ProgressView(value: min(1.0, hw.safeFreeBudgetGB / max(1.0, hw.totalRAMGB)))
-                    .tint(hw.memoryPressure == .low ? Theme.emerald : (hw.memoryPressure == .warning ? Theme.amber : Theme.coral))
+                    .tint(pressureColor)
                     .animation(MotionSpec.smooth, value: hw.safeFreeBudgetGB)
                 HStack {
-                    Text("Pressure: \(hw.memoryPressure.rawValue)")
-                    Spacer()
                     Text("Swap Used: \(Int(hw.swapUsedMB)) MB")
                         .contentTransition(.numericText())
+                    Spacer()
+                    Text("Metal Cap: \(String(format: "%.1f", hw.effectiveMetalLimitGB)) GB")
                 }
                 .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textMuted)
             }
             .padding(10)
-            .precisionCard(cornerRadius: 8)
+            .instrumentSurface(cornerRadius: 8)
 
             if let active = state.activeModel {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Active: \(active.name)")
-                        .font(.caption.bold())
-                    HStack {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(active.name)
+                            .font(.caption.weight(.semibold))
                         Text(state.activeEndpoint)
                             .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Copy") { state.copyToClipboard(state.activeEndpoint, label: "Endpoint copied") }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                        Button("Stop") { state.stopActiveModel(reason: nil) }
-                            .buttonStyle(.borderedProminent)
-                            .tint(Theme.coral)
-                            .controlSize(.mini)
+                            .foregroundStyle(Theme.textMuted)
                     }
+                    Spacer()
+                    Button {
+                        state.stopActiveModel(reason: nil)
+                    } label: {
+                        Text("Stop")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(HairlineButtonStyle())
                 }
                 .padding(10)
-                .background(Theme.emerald.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                .instrumentSurface(isHighlighted: true, cornerRadius: 8)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Quick Switch")
-                    .font(.caption2.bold())
-                    .foregroundStyle(.secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.textMuted)
 
                 ForEach(state.assessments.prefix(3), id: \.model.id) { item in
                     HStack {
@@ -77,9 +78,9 @@ struct MenuBarGuardView: View {
                             Text(item.model.name)
                                 .font(.caption.weight(.medium))
                                 .lineLimit(1)
-                            Text("\(String(format: "%.1f", item.totalRequiredGB)) GB | \(item.verdict.rawValue)")
+                            Text("\(String(format: "%.1f", item.totalRequiredGB)) GB · \(item.verdict.rawValue)")
                                 .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.textMuted)
                         }
                         Spacer()
                         Button {
@@ -88,35 +89,51 @@ struct MenuBarGuardView: View {
                             NSApp.activate(ignoringOtherApps: true)
                         } label: {
                             Image(systemName: "play.fill")
+                                .font(.caption2)
+                                .padding(6)
                                 .accessibilityLabel("Open \(item.model.name)")
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.mini)
+                        .buttonStyle(HairlineButtonStyle())
                     }
                 }
             }
 
-            Divider()
+            Rectangle()
+                .fill(Theme.border)
+                .frame(height: 1)
 
             Toggle("Auto-Stop on Critical Pressure", isOn: $state.launchOptions.autoStopOnYellowPressure)
                 .font(.caption)
 
             HStack {
-                Button("Open SiliconFit") {
+                Button {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
+                } label: {
+                    Text("Open SiliconFit")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.amber)
+                .buttonStyle(AmberPrimaryButtonStyle())
+
                 Spacer()
-                Button("Quit") {
+
+                Button {
                     NSApp.terminate(nil)
+                } label: {
+                    Text("Quit")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(HairlineButtonStyle())
             }
         }
         .padding(14)
         .frame(width: 310)
+        .background(Theme.bgPrimary)
+        .foregroundStyle(Theme.textPrimary)
         .preferredColorScheme(.dark)
     }
 }
