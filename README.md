@@ -1,5 +1,16 @@
 # SiliconFit: Anti-Freeze Local LLM Manager for Apple Silicon
 
+<p align="left">
+  <a href="https://github.com/LookForExcuses/siliconfit/releases/latest"><img src="https://img.shields.io/badge/release-v0.1.1-F59E0B?style=flat-square&labelColor=0D1117" alt="Release v0.1.1"></a>
+  <img src="https://img.shields.io/badge/macOS-14.0%2B-94A3B8?style=flat-square&labelColor=0D1117" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/arch-Apple_Silicon-94A3B8?style=flat-square&labelColor=0D1117" alt="Apple Silicon">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square&labelColor=0D1117" alt="MIT License"></a>
+  <a href="https://t.me/aidevsecopsbot"><img src="https://img.shields.io/badge/Telegram-@aidevsecopsbot-26A5E4?style=flat-square&logo=telegram&logoColor=white&labelColor=0D1117" alt="Telegram"></a>
+  <a href="https://x.com/ViceBuilder"><img src="https://img.shields.io/badge/X-@ViceBuilder-F8FAFC?style=flat-square&logo=x&logoColor=white&labelColor=0D1117" alt="X @ViceBuilder"></a>
+  <a href="https://www.youtube.com/@SynapseAIBlog"><img src="https://img.shields.io/badge/YouTube-SYNAPSE-FF0000?style=flat-square&logo=youtube&logoColor=white&labelColor=0D1117" alt="YouTube"></a>
+  <a href="https://www.instagram.com/synapsai_dev/"><img src="https://img.shields.io/badge/Instagram-@synapsai__dev-E4405F?style=flat-square&logo=instagram&logoColor=white&labelColor=0D1117" alt="Instagram"></a>
+</p>
+
 Native macOS SwiftUI + Menu Bar + CLI utility that measures **real free Unified Memory**, macOS Metal `iogpu.wired_limit_mb` caps, and KV-cache memory growth before downloading or launching open-weight LLMs (including **Apple MLX**, **GGUF**, **Ollama**, and **Uncensored / Abliterated** models).
 
 ## Why SiliconFit?
